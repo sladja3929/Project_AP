@@ -217,6 +217,8 @@ void UBaseAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 				FinalAttackData.bUnparriable = APContext->GetUnparriable();
 			}
 
+			ResolveHitOrigin(APContext, SourceActor, TargetActor, FinalAttackData);
+
 			//Impact Cue용 EffectContext 캐싱 (판정 후 수동 발동에 사용)
 			UBaseAbilitySystemComponent* BaseASC = Cast<UBaseAbilitySystemComponent>(&Data.Target);
 			if (BaseASC)
@@ -343,4 +345,42 @@ void UBaseAttributeSet::AdjustAttributeForMaxChange(const FGameplayAttributeData
 		AbilityComp->ApplyModToAttributeUnsafe(AffectedAttributeProperty, EGameplayModOp::Additive, NewDelta);
 
 	}
+}
+
+void UBaseAttributeSet::ResolveHitOrigin(const FGameplayEffectContext* Context, const AActor* SourceActor, const AActor* TargetActor, FFinalAttackData& OutAttackData)
+{
+	OutAttackData.bHasHitOrigin = false;
+
+	if (!TargetActor)
+	{
+		return;
+	}
+
+	//피격자 중심과 이 거리 이내로 겹치면 방향 불안정으로 판단
+	constexpr float MinOriginDistance2D = 10.0f;
+	const FVector TargetLocation = TargetActor->GetActorLocation();
+
+	auto TrySetOrigin = [&](const FVector& Candidate)
+	{
+		if (FVector::DistSquared2D(Candidate, TargetLocation) <= FMath::Square(MinOriginDistance2D))
+		{
+			return false;
+		}
+
+		OutAttackData.HitOrigin = Candidate;
+		OutAttackData.bHasHitOrigin = true;
+		return true;
+	};
+
+	//TraceStart: 무기 소켓 직전 위치 / 원형 판정 중심 / 투사체 직전 위치 (ImpactPoint는 원형 판정에서 피격자 본 위치로 보정되어 방향 기준으로 부적합)
+	//TraceStart를 채우지 않은 수동 구성 HitResult(원점)는 제외
+	const FHitResult* HitResult = Context ? Context->GetHitResult() : nullptr;
+	const bool bUsedTraceStart = HitResult && !HitResult->TraceStart.IsZero() && TrySetOrigin(HitResult->TraceStart);
+
+	if (!bUsedTraceStart && SourceActor)
+	{
+		TrySetOrigin(SourceActor->GetActorLocation());
+	}
+
+	DEBUG_LOG(TEXT("ResolveHitOrigin: HasOrigin=%d UsedTraceStart=%d Origin=%s"), OutAttackData.bHasHitOrigin, bUsedTraceStart, *OutAttackData.HitOrigin.ToString());
 }

@@ -269,6 +269,8 @@ void UCapsuleOverlapComponent::OnCapsuleBeginOverlap(UPrimitiveComponent* Overla
         HitResult.Component = OtherComp;
         HitResult.Location = GetComponentLocation();
         HitResult.ImpactPoint = GetComponentLocation();
+        HitResult.TraceStart = GetComponentLocation();
+        HitResult.TraceEnd = GetComponentLocation();
         HitResult.Normal = (OtherActor->GetActorLocation() - GetComponentLocation()).GetSafeNormal();
         HitResult.ImpactNormal = HitResult.Normal;
         HitResult.Distance = 0.0f;

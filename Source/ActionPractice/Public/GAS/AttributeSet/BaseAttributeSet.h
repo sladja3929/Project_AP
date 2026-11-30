@@ -142,6 +142,15 @@ protected:
 
 	//Helper function to adjust attributes when max value changes
 	void AdjustAttributeForMaxChange(const FGameplayAttributeData& AffectedAttribute, const FGameplayAttributeData& MaxAttribute, float NewMaxValue, const FGameplayAttribute& AffectedAttributeProperty) const;
-	
+
+#pragma endregion
+
+private:
+#pragma region "Private Functions"
+
+	//피격 리액션 방향 기준점 결정: HitResult.TraceStart(공격이 들어온 지점) → 공격자 위치 순으로 폴백
+	//피격자 중심과 수평으로 겹치는 지점은 방향이 불안정하므로 건너뜀
+	static void ResolveHitOrigin(const FGameplayEffectContext* Context, const AActor* SourceActor, const AActor* TargetActor, FFinalAttackData& OutAttackData);
+
 #pragma endregion
 };

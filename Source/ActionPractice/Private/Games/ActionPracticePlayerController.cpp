@@ -30,6 +30,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "TimerManager.h"
 #include "Blueprint/UserWidget.h"
+#include "Engine/Engine.h"
+#include "HAL/IConsoleManager.h"
 
 // 디버그 로그 활성화/비활성화 (0: 비활성화, 1: 활성화)
 #define ENABLE_DEBUG_LOG 0
@@ -145,10 +147,12 @@ void AActionPracticePlayerController::SetupInputComponent()
 	}
 
 #if !UE_BUILD_SHIPPING
-	//디버그: "6" 키로 보스룸 앞 Bonfire 이동 (1·2·3은 무기/적 디버그 트레이스·히트디텍션 토글이 사용)
+	//디버그: "6" 키로 보스룸 앞 Bonfire 이동, "7" 무한 HP, "8" 전체 UI 숨김 (1·2·3은 무기/적 디버그 트레이스·히트디텍션 토글이 사용)
 	if (InputComponent)
 	{
 		InputComponent->BindKey(EKeys::Six, IE_Pressed, this, &AActionPracticePlayerController::OnDebugTeleportToBossBonfire);
+		InputComponent->BindKey(EKeys::Seven, IE_Pressed, this, &AActionPracticePlayerController::OnDebugToggleInfiniteHealth);
+		InputComponent->BindKey(EKeys::Eight, IE_Pressed, this, &AActionPracticePlayerController::OnDebugToggleAllUI);
 	}
 #endif
 }
@@ -745,6 +749,74 @@ void AActionPracticePlayerController::Server_DebugTeleportToBossBonfire_Implemen
 #endif
 }
 
+void AActionPracticePlayerController::OnDebugToggleInfiniteHealth()
+{
+#if !UE_BUILD_SHIPPING
+	Server_DebugToggleInfiniteHealth();
+#endif
+}
+
+void AActionPracticePlayerController::Server_DebugToggleInfiniteHealth_Implementation()
+{
+#if !UE_BUILD_SHIPPING
+	UAbilitySystemComponent* ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(GetPawn());
+	if (!ASC) return;
+
+	UActionPracticeAttributeSet* APAttributeSet = const_cast<UActionPracticeAttributeSet*>(ASC->GetSet<UActionPracticeAttributeSet>());
+	if (!APAttributeSet) return;
+
+	const bool bEnable = !APAttributeSet->IsDebugInfiniteHealth();
+	APAttributeSet->SetDebugInfiniteHealth(bEnable);
+
+	//켤 때 HP를 최대치로 회복 (감소만 차단하므로 이후 현재 값 유지)
+	if (bEnable)
+	{
+		ASC->SetNumericAttributeBase(UActionPracticeAttributeSet::GetHealthAttribute(), APAttributeSet->GetMaxHealth());
+	}
+
+	Client_DebugNotifyInfiniteHealth(bEnable);
+	DEBUG_LOG(TEXT("DebugToggleInfiniteHealth: %s"), bEnable ? TEXT("ON") : TEXT("OFF"));
+#endif
+}
+
+void AActionPracticePlayerController::Client_DebugNotifyInfiniteHealth_Implementation(bool bEnabled)
+{
+#if !UE_BUILD_SHIPPING
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Yellow,
+			FString::Printf(TEXT("Debug Infinite Health: %s"), bEnabled ? TEXT("ON") : TEXT("OFF")));
+	}
+#endif
+}
+
+void AActionPracticePlayerController::OnDebugToggleAllUI()
+{
+#if !UE_BUILD_SHIPPING
+	//엔진 CVar가 뷰포트 위젯(MasterHUD)·플레이어 캔버스(스크린 공간 위젯 컴포넌트)·디버그 캔버스를 한꺼번에 숨김
+	IConsoleVariable* AllCanvasesCVar = IConsoleManager::Get().FindConsoleVariable(TEXT("Slate.GameLayer.AllCanvasesVisible"));
+	if (!AllCanvasesCVar) return;
+
+	bDebugUIHidden = !bDebugUIHidden;
+	AllCanvasesCVar->Set(!bDebugUIHidden, ECVF_SetByConsole);
+	DEBUG_LOG(TEXT("DebugToggleAllUI: %s"), bDebugUIHidden ? TEXT("Hidden") : TEXT("Visible"));
+#endif
+}
+
+void AActionPracticePlayerController::RestoreDebugHiddenUI()
+{
+#if !UE_BUILD_SHIPPING
+	if (!bDebugUIHidden) return;
+
+	bDebugUIHidden = false;
+
+	if (IConsoleVariable* AllCanvasesCVar = IConsoleManager::Get().FindConsoleVariable(TEXT("Slate.GameLayer.AllCanvasesVisible")))
+	{
+		AllCanvasesCVar->Set(true, ECVF_SetByConsole);
+	}
+#endif
+}
+
 #pragma endregion
 
 void AActionPracticePlayerController::Client_NotifyItemAcquired_Implementation(UBaseItemDataAsset* InItemDA, int32 InCount)
@@ -781,4 +853,11 @@ void AActionPracticePlayerController::UpdateLockOnCamera()
 	FRotator SmoothedRotation = FMath::RInterpTo(CurrentRotation, LookAtRotation, GetWorld()->GetDeltaSeconds(), 5.0f);
 
 	SetControlRotation(SmoothedRotation);
+}
+
+void AActionPracticePlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	//레벨 이동·PIE 종료 후에도 UI가 숨겨진 채 남지 않도록 복원
+	RestoreDebugHiddenUI();
+	Super::EndPlay(EndPlayReason);
 }

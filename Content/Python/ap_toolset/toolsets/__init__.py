@@ -3,6 +3,7 @@
 from toolset_registry.registration import Registration
 
 from ap_toolset.toolsets import anim_montage
+from ap_toolset.toolsets import asset_maintenance
 from ap_toolset.toolsets import audio
 from ap_toolset.toolsets import blueprint_defaults
 from ap_toolset.toolsets import level_edit
@@ -14,6 +15,7 @@ from ap_toolset.toolsets import ui_assets
 
 registration = Registration([
     anim_montage.AnimMontageTools,
+    asset_maintenance.AssetMaintenanceTools,
     audio.AudioTools,
     blueprint_defaults.BlueprintDefaultsTools,
     level_edit.LevelEditTools,

@@ -51,6 +51,10 @@ public:
 	//GE 직후 Instant, Periodic에서 수행
 	virtual void PostGameplayEffectExecute(const FGameplayEffectModCallbackData& Data) override;
 
+	//디버그 무한 HP — 서버에서 설정, 켜져 있으면 Health 베이스 값 감소 차단 (Shipping 빌드에서는 무시)
+	void SetDebugInfiniteHealth(bool bEnable) { bDebugInfiniteHealth = bEnable; }
+	FORCEINLINE bool IsDebugInfiniteHealth() const { return bDebugInfiniteHealth; }
+
 #pragma endregion
 
 protected:
@@ -60,6 +64,14 @@ protected:
 
 	UFUNCTION()
 	virtual void OnRep_Dexterity(const FGameplayAttributeData& OldDexterity);
+
+#pragma endregion
+
+private:
+#pragma region "Private Variables"
+
+	//서버 전용 디버그 플래그 (복제 안 함, HP 값 자체가 복제됨)
+	bool bDebugInfiniteHealth = false;
 
 #pragma endregion
 };

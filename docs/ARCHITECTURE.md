@@ -101,6 +101,7 @@ CLAUDE.md에는 핵심 불변식만 한 줄로 두고, 해당 시스템을 수�
 -애니메이션 이동량이 0인 구간(제자리 공격)도 SkewWarp가 AddTranslationEasingFunc 곡선으로 이동량을 생성. 타깃이 움직이면 매 틱 시작점이 재설정되므로 Linear가 아닌 곡선은 속도가 일정하지 않음
 -복제: 엔진이 WarpTargets를 서버 → 시뮬레이티드 프록시로만 복제(COND_SimulatedOnly). 오너 클라이언트 → 서버 방향은 복제되지 않음
 -플레이어(ActionRecoveryAbility 계열): 로컬 컨트롤 측이 락온/입력 방향으로 Facing 타깃 계산 → 로컬 적용 + Server RPC 전달(SetWarpTargetYawPredicted). 방향이 없으면 타깃 제거해 이전 액션 타깃 잔존 방지. 일반 공격·구르기 공격은 시작 0.1초에 즉시 돌고, 대시 공격(Sprint/ChargeSprint)은 조금 길게(약 0~0.25초, 강 0~0.2초) 잡아 부드럽게 돌되, 돌진 본격 구간 전에 끝냄. Facing은 시작 순간 방향의 고정 Yaw라 회전 구간이 돌진과 많이 겹치면 도는 동안 원래 방향으로 전진해 궤적이 휘고 도착 시 타깃과 어긋남
+-플레이어 피격 리액션(HitReactionAbility): HitReaction 워프 타깃(회전 전용, Rotation Type=Default, 0~0.1초)으로 공격이 들어온 지점을 바라보게 돌려, 리액션 몽타주의 뒤로 밀리는 루트 모션이 공격 반대 방향이 되게 함. 기준점은 AttributeSet이 GE Context의 HitResult.TraceStart(무기 소켓 직전 위치·원형 판정 중심·투사체 직전 위치)로 정하고 피격자 중심과 수평으로 겹치면 공격자 위치로 폴백(FFinalAttackData::HitOrigin). ImpactPoint는 원형 판정에서 피격자 본 위치로 보정되므로 방향 기준으로 쓰지 않음. ServerInitiated라 서버가 이벤트 데이터 TargetData(LocationInfo: Source=기준점, Target=피격자 위치)에 담으면 오너 클라이언트도 같은 값을 받아 각자 설정 (클라이언트 RPC로는 설정 불가). 방향 정보가 없으면 타깃을 제거해 원래 루트 모션 방향 유지. 루트 모션이 꺼진 시퀀스(HitLight)는 워핑되지 않음
 -적(EnemyAttackAbility 계열): 서버가 매 콤보 시작 시 캐싱된 타깃을 bFollowComponent로 AttackTarget·AttackApproach에 설정 → 시뮬 프록시 자동 복제. 단 런지(SuperJump)는 비루트모션 몽타주라 워핑 불가 → TrackingTarget ANS의 틱 회전(RotateToTarget) + 목적지 이벤트 발행 유지
 -워핑은 루트 모션을 수정하는 방식이므로 몽타주 애니메이션의 Root Motion이 켜져 있어야 하고, MOVE_None 상태에선 동작하지 않음 (Rest는 이 이유로 틱 회전 유지)
 

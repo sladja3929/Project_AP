@@ -55,6 +55,8 @@ BP 기본값 규칙의 핵심은 CLAUDE.md "#MCP 에셋 편집 주의사항", �
 
 ##에셋 종류별 후처리
 -MCP 수정은 자동 저장되지 않는다. AssetTools.save_assets로 저장한다
+  -save_assets는 dirty가 아닌 패키지를 건너뛰고도 true를 반환한다. BlueprintTools.set_pin_value는 패키지를 dirty로 만들지 않아, 핀 값만 바꾸고 저장하면 디스크에 반영되지 않는다 (재시작 후 값이 원래대로 돌아온 사례). 저장 전에 AssetTools.is_dirty로 확인하고, false면 AssetMaintenanceTools.mark_assets_dirty 후 저장한다. 결과는 git status나 파일 수정 시각으로 확인한다
+  -AssetTools.update_metadata_tags는 remove_tags에 값을 넣으면 입력 변환 오류로 실패한다. 메타데이터 태그 제거는 AssetMaintenanceTools.remove_metadata_tags를 쓴다. dirty 표시용으로 임시 태그를 달지 않는다
   -PIE 실행 중에는 save_assets가 "Asset does not exist"로 실패한다(실제로 있는 에셋도). 사용자가 PIE 중일 수 있으니 IsPIERunning을 확인하고, 끝난 뒤 다시 저장한다. 수정 내용은 메모리에 남아 있다
 -StateTree: 편집 후 반드시 컴파일한다 (edit-statetree 스킬)
 -블렌드스페이스: SampleData(샘플 추가·이동·삭제)를 바꾸면 AnimMontageTools.resample_blend_space를 호출한다. 리플렉션 편집은 블렌드 데이터를 재계산하지 않아 새 샘플이 무시된다

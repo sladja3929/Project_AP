@@ -106,6 +106,13 @@ struct FFinalAttackData
 	//패리 불가 공격 여부
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Attack")
 	bool bUnparriable = false;
+
+	//공격이 들어온 기준점 (피격 리액션이 이 지점 반대 방향으로 밀려나도록 회전, 피격 시 AttributeSet이 채움)
+	UPROPERTY(BlueprintReadOnly, Category = "Hit")
+	FVector HitOrigin = FVector::ZeroVector;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Hit")
+	bool bHasHitOrigin = false;
 };
 
 //Hit Detection 소켓 정보

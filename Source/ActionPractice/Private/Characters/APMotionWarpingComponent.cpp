@@ -15,6 +15,7 @@ const FName UAPMotionWarpingComponent::WarpTargetName_Facing = TEXT("Facing");
 const FName UAPMotionWarpingComponent::WarpTargetName_AttackTarget = TEXT("AttackTarget");
 const FName UAPMotionWarpingComponent::WarpTargetName_AttackApproach = TEXT("AttackApproach");
 const FName UAPMotionWarpingComponent::WarpTargetName_TurnTarget = TEXT("TurnTarget");
+const FName UAPMotionWarpingComponent::WarpTargetName_HitReaction = TEXT("HitReaction");
 
 UAPMotionWarpingComponent::UAPMotionWarpingComponent(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
