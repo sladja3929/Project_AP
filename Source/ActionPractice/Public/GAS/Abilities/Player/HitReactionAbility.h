@@ -70,5 +70,9 @@ private:
 #pragma endregion
 
 #pragma region "Private Functions"
+
+	//EventData의 피격 방향(TargetData LocationInfo)으로 HitReaction 워프 타깃 설정, 방향 정보가 없으면 제거 (원래 루트 모션 방향)
+	void UpdateHitReactionWarpTarget(const FGameplayEventData* TriggerEventData) const;
+
 #pragma endregion
 };

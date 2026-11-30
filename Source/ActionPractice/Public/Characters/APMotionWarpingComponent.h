@@ -34,6 +34,10 @@ public:
 	//Scale은 프레임 회전량을 ±WarpMaxRotationRate*DeltaSeconds로 클램프하므로 WarpMaxRotationRate 0이면 회전하지 않음 (충분히 큰 값 필요)
 	static const FName WarpTargetName_TurnTarget;
 
+	//피격 리액션이 공격이 들어온 방향을 바라보도록 회전하는 워프 타깃 (ANS 설정: Rotation Type = Default, Warp Translation off)
+	//루트 모션의 뒤로 밀려나는 이동이 공격 반대 방향이 됨. 서버 결정 값을 EventData로 받아 서버·오너 클라이언트가 각자 설정 (클라이언트 RPC 설정 불가)
+	static const FName WarpTargetName_HitReaction;
+
 #pragma endregion
 
 #pragma region "Public Functions"

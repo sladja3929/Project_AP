@@ -6,6 +6,7 @@
 #include "GameplayEffect.h"
 #include "GAS/GameplayTagsSubsystem.h"
 #include "GAS/AttributeSet/BaseAttributeSet.h"
+#include "Abilities/GameplayAbilityTargetTypes.h"
 
 #define ENABLE_DEBUG_LOG 0
 
@@ -347,6 +348,19 @@ void UBaseAbilitySystemComponent::PrepareHitReactionEventData(FGameplayEventData
 	//LastEffectivePoise는 OldPoise - PoiseDamage 값으로, 음수일수록 초과된 포이즈 대미지가 커서 강한 리액션
 	OutEventData.EventMagnitude = LastEffectivePoise;
 	OutEventData.EventTag = AbilityHitReactionTag;
+
+	//피격 방향: Source = 공격이 들어온 지점, Target = 피격자 위치 (서버 기준 값을 그대로 오너 클라이언트에 전달해 양쪽이 같은 방향 계산)
+	if (FinalAttackData.bHasHitOrigin && CachedCharacter.IsValid())
+	{
+		FGameplayAbilityTargetData_LocationInfo* LocationData = new FGameplayAbilityTargetData_LocationInfo();
+		LocationData->SourceLocation.LocationType = EGameplayAbilityTargetingLocationType::LiteralTransform;
+		LocationData->SourceLocation.LiteralTransform = FTransform(FinalAttackData.HitOrigin);
+		LocationData->TargetLocation.LocationType = EGameplayAbilityTargetingLocationType::LiteralTransform;
+		LocationData->TargetLocation.LiteralTransform = FTransform(CachedCharacter->GetActorLocation());
+
+		//핸들이 소유권을 가짐 (TSharedPtr)
+		OutEventData.TargetData.Add(LocationData);
+	}
 }
 
 void UBaseAbilitySystemComponent::ResetBreakGauges()

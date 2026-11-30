@@ -6,6 +6,8 @@
 #include "Items/WeaponDataAsset.h"
 #include "AbilitySystemComponent.h"
 #include "Characters/ActionPracticeCharacter.h"
+#include "Characters/APMotionWarpingComponent.h"
+#include "Abilities/GameplayAbilityTargetTypes.h"
 
 #define ENABLE_DEBUG_LOG 0
 
@@ -104,7 +106,35 @@ void UHitReactionAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handl
 	}
 
 	if (!ConsumeStamina()) return;
+
+	UpdateHitReactionWarpTarget(TriggerEventData);
 	StartMontageWithEventsTask();
+}
+
+void UHitReactionAbility::UpdateHitReactionWarpTarget(const FGameplayEventData* TriggerEventData) const
+{
+	const ABaseCharacter* Character = Cast<ABaseCharacter>(GetAvatarActorFromActorInfo());
+	UAPMotionWarpingComponent* MotionWarpingComponent = Character ? Character->GetMotionWarpingComponent() : nullptr;
+	if (!MotionWarpingComponent) return;
+
+	const FGameplayAbilityTargetData* LocationData = TriggerEventData ? TriggerEventData->TargetData.Get(0) : nullptr;
+
+	if (LocationData && LocationData->HasOrigin() && LocationData->HasEndPoint())
+	{
+		//공격 지점을 바라보게 회전 → 리액션 몽타주의 뒤로 밀려나는 루트 모션이 공격 반대 방향이 됨
+		const FVector ToHitOrigin = (LocationData->GetOrigin().GetLocation() - LocationData->GetEndPoint()).GetSafeNormal2D();
+
+		if (!ToHitOrigin.IsNearlyZero())
+		{
+			MotionWarpingComponent->SetWarpTargetYaw(UAPMotionWarpingComponent::WarpTargetName_HitReaction, ToHitOrigin.Rotation().Yaw);
+			DEBUG_LOG(TEXT("HitReaction warp target Yaw=%.1f"), ToHitOrigin.Rotation().Yaw);
+			return;
+		}
+	}
+
+	//방향 정보가 없으면 이전 피격의 타깃이 남지 않도록 제거
+	MotionWarpingComponent->RemoveWarpTarget(UAPMotionWarpingComponent::WarpTargetName_HitReaction);
+	DEBUG_LOG(TEXT("HitReaction warp target removed (no hit direction)"));
 }
 
 bool UHitReactionAbility::ConsumeStamina()

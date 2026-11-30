@@ -52,6 +52,14 @@ void UActionPracticeAttributeSet::PreAttributeBaseChange(const FGameplayAttribut
 	{
 		NewValue = FMath::Max(NewValue, 1.0f); // 최소 1
 	}
+
+#if !UE_BUILD_SHIPPING
+	//디버그 무한 HP: 피격 파이프라인의 SetHealth도 이 경로를 거치므로 감소만 차단 (회복 허용, MaxHealth 하향 시 클램프 허용)
+	if (bDebugInfiniteHealth && Attribute == GetHealthAttribute())
+	{
+		NewValue = FMath::Max(NewValue, FMath::Min(Health.GetBaseValue(), GetMaxHealth()));
+	}
+#endif
 }
 
 void UActionPracticeAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallbackData& Data)

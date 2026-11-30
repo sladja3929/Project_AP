@@ -32,6 +32,7 @@ public:
 	virtual void AcknowledgePossession(APawn* P) override;
 	virtual void OnRep_Pawn() override;
 	virtual void PlayerTick(float DeltaTime) override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	FORCEINLINE UInputAction* GetIA_Move() const { return IA_Move; }
 	FORCEINLINE UInputAction* GetIA_Block() const { return IA_Block; }
@@ -206,6 +207,23 @@ protected:
 	UFUNCTION(Server, Reliable)
 	void Server_DebugTeleportToBossBonfire();
 
+	//"7" 키: 플레이어 무한 HP 토글 (Shipping 빌드에서는 바인딩·동작 안 함)
+	void OnDebugToggleInfiniteHealth();
+
+	//HP 감소 차단은 서버 어트리뷰트 셋에서 처리 — 현재 폰의 플래그를 반전해 리스폰·폰 교체 후에도 상태가 어긋나지 않게
+	UFUNCTION(Server, Reliable)
+	void Server_DebugToggleInfiniteHealth();
+
+	//서버에서 확정된 무한 HP 상태를 소유 클라이언트 화면에 표시
+	UFUNCTION(Client, Reliable)
+	void Client_DebugNotifyInfiniteHealth(bool bEnabled);
+
+	//"8" 키: 촬영용 전체 UI 숨김 토글 — 엔진 Slate.GameLayer.AllCanvasesVisible CVar 사용 (Shipping·Test 빌드에는 CVar 없음)
+	void OnDebugToggleAllUI();
+
+	//PIE 간 CVar 값이 유지되므로 종료 시 UI 표시 복원
+	void RestoreDebugHiddenUI();
+
 #pragma endregion
 
 private:
@@ -217,6 +235,9 @@ private:
 	TWeakObjectPtr<ABonfire> LastActivatedBonfire = nullptr;
 
 	bool bIsSprintPressed = false;
+
+	//디버그 UI 숨김 로컬 상태 (무한 HP 상태는 서버 어트리뷰트 셋이 보유)
+	bool bDebugUIHidden = false;
 #pragma endregion
 
 #pragma region "Private Functions"
