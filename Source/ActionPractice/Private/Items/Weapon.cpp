@@ -11,8 +11,13 @@
 #include "Characters/HitDetection/CapsuleOverlapComponent.h"
 #include "GAS/AttributeSet/ActionPracticeAttributeSet.h"
 #include "Net/UnrealNetwork.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 
 const FName AWeapon::GripSocketName = TEXT("grip_oh_socket");
+const FName AWeapon::TrailWidthParamName = TEXT("TrailWidth");
+const FName AWeapon::TrailFadingParamName = TEXT("TrailFading");
 
 #define ENABLE_DEBUG_LOG 0
 
@@ -205,6 +210,144 @@ void AWeapon::EquipWeapon()
 }
 
 
+#pragma region "Trail"
+
+void AWeapon::BeginTrail(const UObject* TrailKey)
+{
+	if (IsNetMode(NM_DedicatedServer) || !WeaponData || !WeaponMesh)
+	{
+		return;
+	}
+
+	if (WeaponData->TrailEffect.IsNull())
+	{
+		return;
+	}
+
+	if (!ResolveTrailSockets())
+	{
+		DEBUG_LOG(TEXT("BeginTrail: trail sockets not found on [%s]"), *GetNameSafe(this));
+		return;
+	}
+
+	//Combat 번들(장착 시 비동기 프리로드)이 아직 로드 전이면 이번 궤적은 건너뜀 (게임 스레드 동기 로드 방지)
+	UNiagaraSystem* TrailSystem = WeaponData->TrailEffect.Get();
+
+	if (!TrailSystem)
+	{
+		DEBUG_LOG(TEXT("BeginTrail: TrailEffect not loaded yet on [%s]"), *GetNameSafe(this));
+		return;
+	}
+
+	//같은 키의 이전 궤적이 남아 있으면 먼저 끔 (같은 몽타주 재진입)
+	EndTrail(TrailKey);
+
+	//날 중점에 붙이고 X축을 날 방향으로 정렬 (컴포넌트 공간)
+	//나이아가라가 Engine.Owner.SystemXAxis로 리본 측면 방향을 읽으므로 매 프레임 갱신 불필요 (애니메이션 이후 트랜스폼 기준)
+	const FVector BaseLocal = WeaponMesh->GetSocketTransform(TrailBaseSocketName, RTS_Component).GetLocation();
+	const FVector TipLocal = WeaponMesh->GetSocketTransform(TrailTipSocketName, RTS_Component).GetLocation();
+	const FVector MidLocal = (BaseLocal + TipLocal) * 0.5f;
+	const FRotator AxisRotation = (TipLocal - BaseLocal).Rotation();
+
+	UNiagaraComponent* TrailComponent = UNiagaraFunctionLibrary::SpawnSystemAttached(
+		TrailSystem, WeaponMesh, NAME_None, MidLocal, AxisRotation,
+		EAttachLocation::KeepRelativeOffset, true, false);
+
+	if (!TrailComponent)
+	{
+		return;
+	}
+
+	//리본 폭은 월드 기준 날 길이 (메시 스케일 반영)
+	const FVector BaseWorld = WeaponMesh->GetSocketLocation(TrailBaseSocketName);
+	const FVector TipWorld = WeaponMesh->GetSocketLocation(TrailTipSocketName);
+	TrailComponent->SetVariableFloat(TrailWidthParamName, FVector::Distance(BaseWorld, TipWorld));
+	TrailComponent->Activate(true);
+
+	ActiveTrails.Add(TObjectKey<UObject>(TrailKey), TrailComponent);
+
+	DEBUG_LOG(TEXT("BeginTrail: [%s] Key=%s Width=%.1f"), *GetNameSafe(this), *GetNameSafe(TrailKey), FVector::Distance(BaseWorld, TipWorld));
+}
+
+void AWeapon::EndTrail(const UObject* TrailKey)
+{
+	TWeakObjectPtr<UNiagaraComponent> TrailComponent;
+
+	if (!ActiveTrails.RemoveAndCopyValue(TObjectKey<UObject>(TrailKey), TrailComponent))
+	{
+		return;
+	}
+
+	FadeOutTrail(TrailComponent.Get());
+}
+
+void AWeapon::FadeOutTrail(UNiagaraComponent* TrailComponent)
+{
+	if (!TrailComponent)
+	{
+		return;
+	}
+
+	//휘두른 궤적 전체를 한꺼번에 페이드 (NS가 TrailFading을 받아 이미터 알파를 내림)
+	//bAutoDestroy로 남은 파티클이 사라지면 컴포넌트 자동 제거
+	TrailComponent->SetVariableFloat(TrailFadingParamName, 1.f);
+	TrailComponent->Deactivate();
+}
+
+bool AWeapon::ResolveTrailSockets()
+{
+	if (TrailBaseSocketName != NAME_None && TrailTipSocketName != NAME_None)
+	{
+		return true;
+	}
+
+	if (!WeaponData || !WeaponMesh || WeaponData->HitSocketInfo.IsEmpty())
+	{
+		return false;
+	}
+
+	const FHitSocketInfo* TrailSocketInfo = &WeaponData->HitSocketInfo[0];
+
+	if (WeaponData->TrailSocketGroupName != NAME_None)
+	{
+		TrailSocketInfo = WeaponData->HitSocketInfo.FindByPredicate([this](const FHitSocketInfo& Info)
+		{
+			return Info.HitSocketName == WeaponData->TrailSocketGroupName;
+		});
+	}
+
+	if (!TrailSocketInfo || TrailSocketInfo->HitSocketCount < 2)
+	{
+		return false;
+	}
+
+	//소켓 명명 규칙은 AttackTraceComponent와 동일 ({그룹}_{인덱스})
+	const FString GroupName = TrailSocketInfo->HitSocketName.ToString();
+	const FName BaseSocket(*FString::Printf(TEXT("%s_0"), *GroupName));
+	const FName TipSocket(*FString::Printf(TEXT("%s_%d"), *GroupName, TrailSocketInfo->HitSocketCount - 1));
+
+	if (!WeaponMesh->DoesSocketExist(BaseSocket) || !WeaponMesh->DoesSocketExist(TipSocket))
+	{
+		return false;
+	}
+
+	TrailBaseSocketName = BaseSocket;
+	TrailTipSocketName = TipSocket;
+	return true;
+}
+
+void AWeapon::StopAllTrails()
+{
+	for (const TPair<TObjectKey<UObject>, TWeakObjectPtr<UNiagaraComponent>>& Pair : ActiveTrails)
+	{
+		FadeOutTrail(Pair.Value.Get());
+	}
+
+	ActiveTrails.Reset();
+}
+
+#pragma endregion
+
 void AWeapon::OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit)
 {
     if (OtherActor && OtherActor != this)
@@ -338,6 +481,7 @@ void AWeapon::UnbindDelegates()
 void AWeapon::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	UnbindDelegates();
-	
+	StopAllTrails();
+
 	Super::EndPlay(EndPlayReason);
 }

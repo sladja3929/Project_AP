@@ -10,6 +10,7 @@
 
 class UAnimMontage;
 class UAnimInstance;
+class UNiagaraSystem;
 
 //TMap 대신 사용할 구조체
 USTRUCT(BlueprintType)
@@ -81,6 +82,16 @@ public:
     //공격 시작점 소켓 정보
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon Info")
     TArray<FHitSocketInfo> HitSocketInfo;
+
+    //공격 궤적 이펙트 (AnimNotifyState_WeaponTrail 구간 동안 날을 따라 그림, 비우면 궤적 없음)
+    //리본 폭(User.TrailWidth)은 AWeapon이 소켓 거리로 채움, 날 방향은 컴포넌트 X축(Engine.Owner.SystemXAxis)으로 전달
+    //구간 종료 시 AWeapon이 User.TrailFading을 1로 설정 → NS가 궤적 전체 알파를 함께 내림
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Trail", meta = (AssetBundles = "Combat"))
+    TSoftObjectPtr<UNiagaraSystem> TrailEffect;
+
+    //궤적 기준 소켓 그룹 ({그룹}_0이 날 뿌리, 마지막 인덱스가 날 끝). None이면 HitSocketInfo 첫 그룹
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Trail", meta = (GetOptions = "GetSocketGroupNames"))
+    FName TrailSocketGroupName = NAME_None;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon Stats")
     float BaseDamage = 100.0f;
