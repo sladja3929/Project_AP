@@ -323,16 +323,34 @@ bool AWeapon::ResolveTrailSockets()
 
 	//소켓 명명 규칙은 AttackTraceComponent와 동일 ({그룹}_{인덱스})
 	const FString GroupName = TrailSocketInfo->HitSocketName.ToString();
-	const FName BaseSocket(*FString::Printf(TEXT("%s_0"), *GroupName));
-	const FName TipSocket(*FString::Printf(TEXT("%s_%d"), *GroupName, TrailSocketInfo->HitSocketCount - 1));
+	const FName FirstSocket(*FString::Printf(TEXT("%s_0"), *GroupName));
 
-	if (!WeaponMesh->DoesSocketExist(BaseSocket) || !WeaponMesh->DoesSocketExist(TipSocket))
+	if (!WeaponMesh->DoesSocketExist(FirstSocket))
 	{
 		return false;
 	}
 
-	TrailBaseSocketName = BaseSocket;
-	TrailTipSocketName = TipSocket;
+	//HitSocketCount가 메시 소켓 수보다 크게 적힌 무기도 있어 실제로 존재하는 마지막 인덱스를 사용
+	FName LastSocket = NAME_None;
+
+	for (int32 Index = TrailSocketInfo->HitSocketCount - 1; Index >= 1; --Index)
+	{
+		const FName Candidate(*FString::Printf(TEXT("%s_%d"), *GroupName, Index));
+
+		if (WeaponMesh->DoesSocketExist(Candidate))
+		{
+			LastSocket = Candidate;
+			break;
+		}
+	}
+
+	if (LastSocket == NAME_None)
+	{
+		return false;
+	}
+
+	TrailBaseSocketName = FirstSocket;
+	TrailTipSocketName = LastSocket;
 	return true;
 }
 

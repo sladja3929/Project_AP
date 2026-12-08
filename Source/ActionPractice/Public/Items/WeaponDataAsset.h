@@ -89,7 +89,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Trail", meta = (AssetBundles = "Combat"))
     TSoftObjectPtr<UNiagaraSystem> TrailEffect;
 
-    //궤적 기준 소켓 그룹 ({그룹}_0이 날 뿌리, 마지막 인덱스가 날 끝). None이면 HitSocketInfo 첫 그룹
+    //궤적 기준 소켓 그룹 ({그룹}_0이 날 뿌리, 메시에 존재하는 마지막 인덱스가 날 끝). None이면 HitSocketInfo 첫 그룹
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Trail", meta = (GetOptions = "GetSocketGroupNames"))
     FName TrailSocketGroupName = NAME_None;
 
