@@ -15,6 +15,7 @@ BP 기본값 규칙의 핵심은 CLAUDE.md "#MCP 에셋 편집 주의사항", �
 -빌드 후 에디터는 내가 MCP로 할 작업이 남았을 때만 실행한다 (CLAUDE.md #빌드)
 -종료는 사용자에게 요청하는 것이 기본이다. 사용자가 세션 단위로 허락한 경우에만 정상 종료(`taskkill //IM UnrealEditor.exe`, /F 없이)를 요청한다. 저장 확인 창 등으로 멈추면 강제 종료하지 않고 사용자에게 알린다
 -Claude Code 세션이 에디터보다 먼저 시작됐으면 MCP 연결이 실패(ECONNREFUSED) 상태로 남을 수 있다. 사용자에게 재연결을 요청한다
+-로그에 "Failed to listen on port"가 나오면 다른 프로세스가 8000 포트를 잡고 있는 것이다. 점유 프로세스를 먼저 확인하고, 바꿔야 하면 `-ModelContextProtocolPort=<port>` 실행 인자나 EditorPerProjectUserSettings.ini의 ServerPortNumber로 바꾼 뒤 .mcp.json도 맞춘다
 -C++ 함수 본문만 바꿨으면 에디터를 켠 채 LiveCodingToolset.CompileLiveCoding으로 반영한다. UCLASS/UFUNCTION/UPROPERTY 추가·시그니처 변경, Build.cs 변경은 에디터 종료 → 빌드 → 재실행이 필요하다. Live Coding 활성 중에는 UBT 빌드가 거부되므로, Live Coding으로만 반영한 변경은 다음 에디터 종료 때 정식 빌드로 마무리한다
 -Live Coding 결과에 "data type changes may cause packaging to fail"이 나오면, 그 USTRUCT/UCLASS를 참조하는 에셋(StateTree 노드, DA 등)을 정식 빌드·재시작 전까지 편집·저장하지 않는다
   -임시 타입을 참조한 채 저장되어 재시작 후 노드가 None이 된 사례가 있다. 재시작 후 describe_state_tree에서 `<None>` 노드가 없는지 확인한다
@@ -27,6 +28,9 @@ BP 기본값 규칙의 핵심은 CLAUDE.md "#MCP 에셋 편집 주의사항", �
   -같은 세션에서 이미 조회한 툴세트·툴은 다시 조회하지 않고 앞선 결과를 쓴다 (컨텍스트 압축 뒤 내용이 사라졌을 때만 다시 조회)
   -없는 툴세트·툴 이름은 오류(ValueError)로 후보 목록을 돌려준다
   -describe_tools_compact가 등록되지 않은 상태면 먼저 reload_project_toolsets를 호출한다. 그래도 쓸 수 없어 describe_toolset을 써야 하면 python으로 필요한 툴 이름과 인자만 뽑아 본다
+  -엔진 툴세트(NiagaraToolset 등)가 목록에 없으면 reload_project_toolsets(ap_toolset 전용)가 아니라 에디터 콘솔 `ModelContextProtocol.RefreshTools`로 다시 등록한다. 그래도 없으면 .uproject에서 해당 툴세트 플러그인이 켜져 있는지 확인한다
+-같은 에셋을 바꾸거나 앞 결과에 의존하는 수정 호출은 순서대로 하나씩 실행한다. MCP 호출은 완료 순서가 뒤바뀔 수 있어 병렬 호출은 서로 독립된 조회·작업에만 쓴다
+-일부 툴은 예외 없이 실패한다(false·빈 결과 반환, 저장 건너뜀 등). 수정 호출 뒤에는 반환값을 확인하고, 중요한 변경은 다시 읽어 검증한다
 -스키마상 필수인 인자는 기본값이 있어 보여도 넘긴다
   -ap_toolset 툴에서 기본값이 빈 문자열('')인 인자
   -BlueprintTools.find_node_types의 context_pins (빈 배열)
